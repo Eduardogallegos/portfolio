@@ -49,18 +49,18 @@ export const authAPI = {
 // Planes API
 export const planesAPI = {
   getAll: () => api.get('/planes'),
-  create: (nombre, descripcion, duracion_minutos) =>
-    api.post('/planes', { nombre, descripcion, duracion_minutos }),
-  update: (id, nombre, descripcion, duracion_minutos) =>
-    api.put(`/planes/${id}`, { nombre, descripcion, duracion_minutos }),
+  create: (nombre, descripcion, link, duracion_minutos = null) =>
+    api.post('/planes', { nombre, descripcion, link: link || null, duracion_minutos }),
+  update: (id, nombre, descripcion, duracion_minutos, link) =>
+    api.put(`/planes/${id}`, { nombre, descripcion, duracion_minutos, link }),
   delete: (id) => api.delete(`/planes/${id}`),
 }
 
 // Bookings API
 export const bookingsAPI = {
   getAll: () => api.get('/bookings'),
-  create: (plan_id, fecha, hora_inicio) =>
-    api.post('/bookings', { plan_id, fecha, hora_inicio }),
+  create: (plan_id, fecha, hora_inicio, fecha_fin = null) =>
+    api.post('/bookings', { plan_id, fecha, hora_inicio, fecha_fin }),
   getById: (id) => api.get(`/bookings/${id}`),
   delete: (id) => api.delete(`/bookings/${id}`),
   exportIcal: () => api.get('/bookings/export/ical', { responseType: 'blob' }),

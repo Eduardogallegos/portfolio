@@ -5,11 +5,29 @@ import { useBookings } from "../hooks/useBookings";
 import { useAuth } from "../hooks/useAuth";
 import { Calendar } from "./Calendar";
 import { PlanesCalendar } from "./PlanesCalendar";
+import { bookingDays, formatBookingDates } from "../utils/dates";
 import "./DateBooking.css";
+
+const EMPTY_PLAN = { nombre: "", descripcion: "", link: "", duracion: "", unidad: "horas" };
+
+// "90" -> "1 h 30 min", "120" -> "2 h", "45" -> "45 min"
+const formatDuration = (min) => {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(" ");
+};
 
 export const DateBooking = () => {
   const { user } = useAuth();
-  const { planes, loading: planesLoading } = usePlans();
+  const {
+    planes,
+    loading: planesLoading,
+    error: planError,
+    createPlan,
+  } = usePlans();
+  const [showPlanForm, setShowPlanForm] = useState(false);
+  const [newPlan, setNewPlan] = useState(EMPTY_PLAN);
+  const [savingPlan, setSavingPlan] = useState(false);
   const {
     bookings,
     createBooking,
@@ -20,11 +38,26 @@ export const DateBooking = () => {
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedTime, setSelectedTime] = useState("19:00");
+  const [multiDay, setMultiDay] = useState(false);
+  const [endDate, setEndDate] = useState(null);
   const [success, setSuccess] = useState(false);
+
+  // Todos los días ocupados (incluye cada día de los eventos de varios días)
+  const bookedDays = bookings.flatMap(bookingDays);
+
+  const handleStartDate = (date) => {
+    setSelectedDate(date);
+    // Si el fin quedó antes del nuevo inicio, se borra
+    if (endDate && endDate < date) setEndDate(null);
+  };
 
   const handleBooking = async () => {
     if (!selectedPlan || !selectedDate) {
       alert("Por favor selecciona un plan y una fecha");
+      return;
+    }
+    if (multiDay && !endDate) {
+      alert("Elige la fecha de fin");
       return;
     }
 
@@ -33,18 +66,50 @@ export const DateBooking = () => {
       const [hours, minutes] = selectedTime.split(":");
       dateTime.setHours(parseInt(hours), parseInt(minutes));
 
+      // El fin guarda la misma hora que el inicio, en el último día
+      let endDateTime = null;
+      if (multiDay && endDate) {
+        endDateTime = new Date(endDate);
+        endDateTime.setHours(parseInt(hours), parseInt(minutes));
+      }
+
       await createBooking(
         selectedPlan.id,
         dateTime.toISOString(),
         selectedTime,
+        endDateTime ? endDateTime.toISOString() : null,
       );
       setSuccess(true);
       setSelectedPlan(null);
       setSelectedDate(null);
       setSelectedTime("19:00");
+      setMultiDay(false);
+      setEndDate(null);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
       // Error manejado por el hook
+    }
+  };
+
+  const handleCreatePlan = async (e) => {
+    e.preventDefault();
+    setSavingPlan(true);
+    try {
+      const plan = await createPlan(
+        newPlan.nombre.trim(),
+        newPlan.descripcion.trim(),
+        newPlan.link.trim(),
+        newPlan.duracion
+          ? Math.round(Number(newPlan.duracion) * (newPlan.unidad === "horas" ? 60 : 1))
+          : null,
+      );
+      setNewPlan(EMPTY_PLAN);
+      setShowPlanForm(false);
+      setSelectedPlan(plan);
+    } catch (err) {
+      // Error manejado por el hook
+    } finally {
+      setSavingPlan(false);
     }
   };
 
@@ -70,7 +135,7 @@ export const DateBooking = () => {
       const response = await bookingsAPI.exportGoogleCalendar();
       const data = response.data;
       if (data.events.length === 0) {
-        alert("No hay dates para agregar");
+        alert("No hay nada agendado para agregar");
         return;
       }
       window.open(data.events[0].google_url, "_blank");
@@ -81,7 +146,7 @@ export const DateBooking = () => {
   };
 
   const handleCancelBooking = async (bookingId) => {
-    if (!window.confirm("¿Segura que quieres cancelar este date? 💔")) return;
+    if (!window.confirm("¿Seguro que quieres cancelarlo? 💔")) return;
     try {
       await deleteBooking(bookingId);
     } catch (err) {
@@ -94,11 +159,11 @@ export const DateBooking = () => {
       <PlanesCalendar bookings={bookings} />
 
       <div className="date-booking-card">
-        <h1>💕 Agendar un Date</h1>
+        <h1>📅 Nuestro calendario</h1>
 
         {success && (
           <div className="alert alert-success">
-            ✓ ¡Date agendado exitosamente!
+            ✓ ¡Agendado!
           </div>
         )}
 
@@ -110,19 +175,99 @@ export const DateBooking = () => {
             Conectado como:{" "}
             <strong>{user?.role === "mariana" ? "💑 Mariana" : "👨 Lalo"}</strong>
           </p>
-          {user?.role !== "mariana" && (
-            <p className="warning">⚠️ Solo Mariana puede agendar dates</p>
-          )}
         </div>
 
         {/* Seleccionar Plan */}
         <div className="section">
-          <h2>1. Elige un Plan</h2>
-          {planesLoading ? (
+          <div className="section-header">
+            <h2>1. Elige un Plan</h2>
+            {!showPlanForm && (
+              <button
+                className="btn-secondary"
+                onClick={() => setShowPlanForm(true)}
+              >
+                ＋ Crear plan
+              </button>
+            )}
+          </div>
+
+          {showPlanForm && (
+            <form className="plan-form" onSubmit={handleCreatePlan}>
+              <h3>✨ Nuevo plan</h3>
+              {planError && <div className="alert alert-error">{planError}</div>}
+              <label>
+                Nombre
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  placeholder="Ej. Picnic en el parque"
+                  value={newPlan.nombre}
+                  onChange={(e) => setNewPlan({ ...newPlan, nombre: e.target.value })}
+                />
+              </label>
+              <label>
+                Descripción
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="¿Qué vamos a hacer?"
+                  value={newPlan.descripcion}
+                  onChange={(e) => setNewPlan({ ...newPlan, descripcion: e.target.value })}
+                />
+              </label>
+              <label>
+                Duración (opcional)
+                <div className="duration-input">
+                  <input
+                    type="number"
+                    min={newPlan.unidad === "horas" ? 0.5 : 5}
+                    step={newPlan.unidad === "horas" ? 0.5 : 5}
+                    placeholder={newPlan.unidad === "horas" ? "Ej. 2" : "Ej. 90"}
+                    value={newPlan.duracion}
+                    onChange={(e) => setNewPlan({ ...newPlan, duracion: e.target.value })}
+                  />
+                  <select
+                    value={newPlan.unidad}
+                    onChange={(e) => setNewPlan({ ...newPlan, unidad: e.target.value })}
+                  >
+                    <option value="horas">horas</option>
+                    <option value="minutos">minutos</option>
+                  </select>
+                </div>
+              </label>
+              <label>
+                Link de referencia (opcional)
+                <input
+                  type="url"
+                  placeholder="https://www.tiktok.com/..."
+                  value={newPlan.link}
+                  onChange={(e) => setNewPlan({ ...newPlan, link: e.target.value })}
+                />
+              </label>
+              <div className="plan-form-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setShowPlanForm(false);
+                    setNewPlan(EMPTY_PLAN);
+                  }}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="btn-primary" disabled={savingPlan}>
+                  {savingPlan ? "Guardando..." : "Guardar plan"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {planesLoading && planes.length === 0 ? (
             <div className="loading"></div>
           ) : planes.length === 0 ? (
             <p className="empty">
-              No hay planes disponibles. Lalo debe crear algunos primero.
+              No hay planes todavía. ¡Crea el primero!
             </p>
           ) : (
             <div className="plans-grid">
@@ -134,7 +279,9 @@ export const DateBooking = () => {
                 >
                   <h3>{plan.nombre}</h3>
                   <p>{plan.descripcion}</p>
-                  <p className="duration">⏱️ {plan.duracion_minutos} minutos</p>
+                  {plan.duracion_minutos && (
+                    <p className="duration">⏱️ {formatDuration(plan.duracion_minutos)}</p>
+                  )}
                   {plan.link && (
                     <a href={plan.link} target="_blank" rel="noopener noreferrer" className="plan-link">
                       🎬 Ver referencia
@@ -149,19 +296,56 @@ export const DateBooking = () => {
         {/* Seleccionar Fecha */}
         {selectedPlan && (
           <div className="section">
-            <h2>2. Elige una Fecha</h2>
-            <Calendar
-              onDateSelect={setSelectedDate}
-              selectedDate={selectedDate}
-              bookedDates={bookings.map(b => b.fecha)}
-            />
+            <h2>2. Elige {multiDay ? "las fechas" : "una fecha"}</h2>
+            <label className="multi-day-toggle">
+              <input
+                type="checkbox"
+                checked={multiDay}
+                onChange={(e) => {
+                  setMultiDay(e.target.checked);
+                  if (!e.target.checked) setEndDate(null);
+                }}
+              />
+              Dura varios días (viaje, escapada…)
+            </label>
+
+            <div className={multiDay ? "date-range-pickers" : ""}>
+              <div>
+                {multiDay && <h3 className="date-picker-label">Inicio</h3>}
+                <Calendar
+                  onDateSelect={handleStartDate}
+                  selectedDate={selectedDate}
+                  bookedDates={bookedDays}
+                  rangeStart={selectedDate}
+                  rangeEnd={endDate}
+                />
+              </div>
+              {multiDay && (
+                <div>
+                  <h3 className="date-picker-label">Fin</h3>
+                  {selectedDate ? (
+                    <Calendar
+                      key={selectedDate.getTime()}
+                      onDateSelect={setEndDate}
+                      selectedDate={endDate}
+                      bookedDates={bookedDays}
+                      rangeStart={selectedDate}
+                      rangeEnd={endDate}
+                      minDate={selectedDate}
+                    />
+                  ) : (
+                    <p className="empty">Primero elige el día de inicio</p>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
         {/* Seleccionar Hora */}
         {selectedPlan && selectedDate && (
           <div className="section">
-            <h2>3. Elige una Hora</h2>
+            <h2>3. Hora de inicio</h2>
             <div className="hour-minute-selector">
               <div className="time-group">
                 <label>Hora</label>
@@ -204,7 +388,7 @@ export const DateBooking = () => {
         )}
 
         {/* Botón de Agendar */}
-        {user?.role === "mariana" && selectedPlan && selectedDate && (
+        {selectedPlan && selectedDate && (!multiDay || endDate) && (
           <button
             className="btn-primary btn-large"
             onClick={handleBooking}
@@ -213,7 +397,7 @@ export const DateBooking = () => {
             {bookingLoading ? (
               <span className="loading"></span>
             ) : (
-              "💕 Agendar Date"
+              "📅 Agendar"
             )}
           </button>
         )}
@@ -221,7 +405,7 @@ export const DateBooking = () => {
         {/* Lista de Bookings */}
         {bookings.length > 0 && (
           <div className="section">
-            <h2>📅 Dates Agendados</h2>
+            <h2>🗓️ Próximos</h2>
 
             {/* Botones de exportar */}
             <div className="export-buttons">
@@ -248,17 +432,15 @@ export const DateBooking = () => {
                       🎬 Ver referencia
                     </a>
                   )}
-                  <p>📅 {new Date(booking.fecha).toLocaleDateString("es", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
+                  <p>📅 {formatBookingDates(booking)}</p>
                   <p>⏰ {booking.hora_inicio}</p>
                   <p className="description">{booking.plan.descripcion}</p>
-                  {user?.role === "mariana" && (
-                    <button
-                      className="btn-cancel"
-                      onClick={() => handleCancelBooking(booking.id)}
-                    >
-                      ✕ Cancelar date
-                    </button>
-                  )}
+                  <button
+                    className="btn-cancel"
+                    onClick={() => handleCancelBooking(booking.id)}
+                  >
+                    ✕ Cancelar
+                  </button>
                 </div>
               ))}
             </div>

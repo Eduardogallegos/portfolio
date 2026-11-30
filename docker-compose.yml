@@ -1,0 +1,76 @@
+# Entorno local con DB de pruebas (NUNCA toca la DB productiva).
+#
+# Lo normal es usar el Makefile:
+#   make up       -> DB en Docker + uvicorn y npm en tu máquina
+#   make docker   -> todo dentro de Docker (perfil "docker")
+#   make down     -> apaga (los datos se conservan)
+#   make reset    -> borra la DB de pruebas
+#
+# Frontend: http://localhost:5173
+# API docs: http://localhost:8000/docs
+# Registro: http://localhost:5173/pareja/registro/local-test
+# Postgres: postgresql://lalo:lalo@localhost:5433/lalo_test
+
+x-backend-env: &backend-env
+  # Todas las variables se definen aquí a propósito: sobreescriben lo que haya en
+  # lalo-backend/.env (que apunta a producción) aunque esté montado en /app.
+  DATABASE_URL: postgresql://lalo:lalo@db:5432/lalo_test
+  SECRET_KEY: local-dev-secret-key-not-for-production-000000
+  INVITE_CODE: local-test
+  FRONTEND_URL: http://localhost:5173
+  ENVIRONMENT: development
+  # Sin Supabase Storage ni Resend en local: no se suben fotos ni se mandan correos reales.
+  SUPABASE_URL: ""
+  SUPABASE_SERVICE_KEY: ""
+  SUPABASE_BUCKET: messages
+  RESEND_API_KEY: ""
+  NOTIFY_FROM_EMAIL: ""
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lalo
+      POSTGRES_PASSWORD: lalo
+      POSTGRES_DB: lalo_test
+    ports:
+      - "5433:5432" # 5433 para no chocar con un Postgres local
+    volumes:
+      - lalo_test_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lalo -d lalo_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    profiles: ["docker"] # solo con `make docker`; `make up` corre uvicorn en tu máquina
+    build: ./lalo-backend
+    environment: *backend-env
+    # Crea las tablas, los usuarios de prueba y arranca con hot-reload
+    command: sh -c "python init_db.py && python seed_local.py && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./lalo-backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    profiles: ["docker"] # solo con `make docker`; `make up` corre npm en tu máquina
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./lalo-frontend:/app
+      - /app/node_modules # node_modules propio del contenedor (Linux)
+    depends_on:
+      - backend
+
+volumes:
+  lalo_test_db:

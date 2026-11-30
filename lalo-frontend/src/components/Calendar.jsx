@@ -1,11 +1,15 @@
 import { useState } from 'react'
 import './Calendar.css'
 
-export const Calendar = ({ onDateSelect, selectedDate, bookedDates = [] }) => {
-  const [currentDate, setCurrentDate] = useState(new Date())
+// selectedDate: día elegido. rangeStart/rangeEnd: rango a resaltar (varios días).
+// minDate: no se pueden elegir días antes (por defecto hoy).
+export const Calendar = ({ onDateSelect, selectedDate, bookedDates = [], rangeStart = null, rangeEnd = null, minDate = null }) => {
+  const [currentDate, setCurrentDate] = useState(() => new Date(selectedDate || minDate || Date.now()))
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
+  const minDay = minDate ? new Date(minDate) : today
+  minDay.setHours(0, 0, 0, 0)
 
   const getDaysInMonth = (date) => {
     return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
@@ -26,7 +30,7 @@ export const Calendar = ({ onDateSelect, selectedDate, bookedDates = [] }) => {
   const isPastDay = (day) => {
     if (!day) return false
     const date = new Date(currentDate.getFullYear(), currentDate.getMonth(), day)
-    return date < today
+    return date < minDay
   }
 
   const handleDateClick = (day) => {
@@ -68,6 +72,14 @@ export const Calendar = ({ onDateSelect, selectedDate, bookedDates = [] }) => {
     })
   }
 
+  const isInRange = (day) => {
+    if (!day || !rangeStart || !rangeEnd) return false
+    const cell = new Date(currentDate.getFullYear(), currentDate.getMonth(), day)
+    const start = new Date(rangeStart); start.setHours(0, 0, 0, 0)
+    const end = new Date(rangeEnd); end.setHours(0, 0, 0, 0)
+    return cell >= start && cell <= end
+  }
+
   const isToday = (day) => {
     if (!day) return false
     const cell = new Date(currentDate.getFullYear(), currentDate.getMonth(), day)
@@ -100,9 +112,11 @@ export const Calendar = ({ onDateSelect, selectedDate, bookedDates = [] }) => {
               day ? 'active' : 'empty'
             } ${isDateSelected(day) ? 'selected' : ''} ${
               isPastDay(day) ? 'disabled' : ''
-            } ${isBooked(day) ? 'booked' : ''} ${isToday(day) ? 'today' : ''}`}
+            } ${isBooked(day) ? 'booked' : ''} ${isToday(day) ? 'today' : ''} ${
+              isInRange(day) ? 'in-range' : ''
+            }`}
             onClick={() => day && handleDateClick(day)}
-            title={isBooked(day) ? '💕 Date agendado' : ''}
+            title={isBooked(day) ? '📅 Ya hay algo agendado' : ''}
           >
             {day}
             {isBooked(day) && <span className="booked-dot">•</span>}
@@ -111,7 +125,7 @@ export const Calendar = ({ onDateSelect, selectedDate, bookedDates = [] }) => {
       </div>
 
       <div className="calendar-legend">
-        <span className="legend-item"><span className="dot booked-dot">•</span> Date agendado</span>
+        <span className="legend-item"><span className="dot booked-dot">•</span> Agendado</span>
         <span className="legend-item"><span className="dot today-dot">◉</span> Hoy</span>
       </div>
     </div>

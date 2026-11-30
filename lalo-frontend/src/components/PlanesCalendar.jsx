@@ -1,12 +1,8 @@
 import { useState } from 'react'
 import './PlanesCalendar.css'
+import { bookingDays, sameDay } from '../utils/dates'
 
 const WEEKDAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-
-const sameDay = (a, b) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate()
 
 export const PlanesCalendar = ({ bookings = [] }) => {
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -17,14 +13,19 @@ export const PlanesCalendar = ({ bookings = [] }) => {
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const firstDay = new Date(year, month, 1).getDay()
 
-  // Agrupa los bookings del mes por día
+  // Agrupa los bookings del mes por día (los de varios días aparecen en cada día)
   const bookingsByDay = {}
   bookings.forEach((b) => {
-    const f = new Date(b.fecha)
-    if (f.getFullYear() === year && f.getMonth() === month) {
-      const key = f.getDate()
-      ;(bookingsByDay[key] ??= []).push(b)
-    }
+    const days = bookingDays(b)
+    days.forEach((f, i) => {
+      if (f.getFullYear() === year && f.getMonth() === month) {
+        ;(bookingsByDay[f.getDate()] ??= []).push({
+          ...b,
+          _first: i === 0,
+          _span: days.length > 1,
+        })
+      }
+    })
   })
   Object.values(bookingsByDay).forEach((list) =>
     list.sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
@@ -77,8 +78,16 @@ export const PlanesCalendar = ({ bookings = [] }) => {
             <div key={idx} className={classes}>
               <span className="planes-cal-daynum">{day}</span>
               {dayBookings.map((b) => (
-                <div key={b.id} className="planes-cal-event" title={`${b.plan.nombre} · ${b.hora_inicio}`}>
-                  <span className="planes-cal-event-time">{b.hora_inicio}</span>
+                <div
+                  key={b.id}
+                  className={`planes-cal-event ${b._span ? 'multi-day' : ''}`}
+                  title={`${b.plan.nombre} · ${b.hora_inicio}`}
+                >
+                  {b._first ? (
+                    <span className="planes-cal-event-time">{b.hora_inicio}</span>
+                  ) : (
+                    <span className="planes-cal-event-time">↳</span>
+                  )}
                   <span className="planes-cal-event-name">{b.plan.nombre}</span>
                 </div>
               ))}
@@ -88,7 +97,7 @@ export const PlanesCalendar = ({ bookings = [] }) => {
       </div>
 
       {bookings.length === 0 && (
-        <p className="planes-cal-empty">Aún no hay dates agendados 🌱</p>
+        <p className="planes-cal-empty">Aún no hay nada agendado 🌱</p>
       )}
     </div>
   )

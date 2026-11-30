@@ -166,3 +166,10 @@
 .today-dot {
   color: #667eea;
 }
+
+/* Rango de varios días (viajes, etc.) */
+.calendar-day.in-range:not(.selected) {
+  background: #e3e8ff;
+  border-color: #667eea;
+  color: #333;
+}

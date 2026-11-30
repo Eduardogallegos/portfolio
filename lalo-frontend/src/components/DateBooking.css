@@ -293,3 +293,100 @@
   color: #764ba2;
   text-decoration: underline;
 }
+
+/* Encabezado de sección con botón a la derecha */
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.section-header h2 {
+  margin-bottom: 0;
+}
+
+/* Formulario para crear plan */
+.plan-form {
+  background: #f0f4ff;
+  border: 2px solid #667eea;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.plan-form h3 {
+  color: #333;
+  font-size: 18px;
+}
+
+.plan-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #555;
+}
+
+.plan-form input,
+.plan-form textarea {
+  width: 100%;
+  font-weight: 400;
+}
+
+.plan-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Eventos de varios días */
+.multi-day-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #555;
+  cursor: pointer;
+}
+
+.multi-day-toggle input {
+  width: auto;
+  accent-color: #667eea;
+}
+
+.date-range-pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.date-picker-label {
+  font-size: 15px;
+  color: #667eea;
+  margin-bottom: 8px;
+}
+
+.duration-input {
+  display: flex;
+  gap: 8px;
+}
+
+.plan-form .duration-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.duration-input select {
+  width: auto;
+  font-weight: 400;
+}

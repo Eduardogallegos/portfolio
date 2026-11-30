@@ -23,12 +23,12 @@ export const usePlans = () => {
     fetchPlanes()
   }, [])
 
-  const createPlan = async (nombre, descripcion, duracion_minutos) => {
+  const createPlan = async (nombre, descripcion, link, duracion_minutos = null) => {
     setLoading(true)
     setError(null)
     try {
-      const response = await planesAPI.create(nombre, descripcion, duracion_minutos)
-      setPlanes([...planes, response.data])
+      const response = await planesAPI.create(nombre, descripcion, link, duracion_minutos)
+      setPlanes(prev => [...prev, response.data])
       return response.data
     } catch (err) {
       setError(err.response?.data?.detail || 'Error creating plan')
