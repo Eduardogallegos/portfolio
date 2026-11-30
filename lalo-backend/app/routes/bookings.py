@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models import User, Booking, Plan
 from app.schemas import BookingCreate, BookingResponse
 from app.middleware.auth import get_current_user
+from app.notifications import notify_new_booking, recipients
 from typing import List
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
@@ -35,6 +36,7 @@ async def list_bookings(
 @router.post("", response_model=BookingResponse)
 async def create_booking(
     booking_data: BookingCreate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -85,7 +87,15 @@ async def create_booking(
     db.add(new_booking)
     db.commit()
     db.refresh(new_booking)
-    
+
+    # Avisa por correo a la otra persona (igual que el álbum)
+    for other in recipients(db, current_user):
+        background.add_task(
+            notify_new_booking,
+            other.email, current_user.role, plan.nombre, plan.descripcion,
+            new_booking.fecha, new_booking.fecha_fin, new_booking.hora_inicio,
+        )
+
     return new_booking
 
 @router.get("/{booking_id}", response_model=BookingResponse)

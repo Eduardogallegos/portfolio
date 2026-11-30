@@ -9,7 +9,7 @@ from app.models import AlbumEntry, User, VALID_ALBUM_TYPES
 from app.schemas import AlbumEntryCreate, AlbumEntryResponse
 from app.middleware.auth import get_current_user
 from app.config import settings
-from app.notifications import notify_new_album_entry
+from app.notifications import notify_new_album_entry, recipients
 
 import time
 from datetime import datetime, timedelta, timezone
@@ -37,12 +37,7 @@ router = APIRouter(prefix="/api/album", tags=["album"])
 
 def schedule_notification(background: BackgroundTasks, db: Session, author: User, entry: AlbumEntry) -> None:
     """Avisa por correo a la otra persona (todos los usuarios que no son el autor)."""
-    others = (
-        db.query(User)
-        .filter(User.id != author.id, ~User.email.ilike("%@example.com"))
-        .all()
-    )
-    for other in others:
+    for other in recipients(db, author):
         background.add_task(
             notify_new_album_entry,
             other.email, author.role, entry.type, entry.title, entry.content,
