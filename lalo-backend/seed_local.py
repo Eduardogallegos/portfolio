@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 from app.config import settings
 from app.database import SessionLocal, engine
-from app.middleware.auth import hash_password
+from app.middleware.auth import hash_password, verify_password
 from app.models import User
 
 TEST_PASSWORD = "password123"
@@ -31,15 +31,21 @@ def seed():
 
     db = SessionLocal()
     try:
-        created = []
+        created, updated = [], []
         for email, role in TEST_USERS:
-            if db.query(User).filter(User.email == email).first():
-                continue
-            db.add(User(email=email, password_hash=hash_password(TEST_PASSWORD), role=role))
-            created.append(email)
+            user = db.query(User).filter(User.email == email).first()
+            if user is None:
+                db.add(User(email=email, password_hash=hash_password(TEST_PASSWORD), role=role))
+                created.append(email)
+            elif not verify_password(TEST_PASSWORD, user.password_hash) or user.role != role:
+                # Si cambias TEST_PASSWORD, los usuarios existentes se actualizan
+                user.password_hash = hash_password(TEST_PASSWORD)
+                user.role = role
+                updated.append(email)
         db.commit()
         print(f"✓ Usuarios de prueba listos ({', '.join(e for e, _ in TEST_USERS)})"
-              + (f" — creados: {', '.join(created)}" if created else ""))
+              + (f" — creados: {', '.join(created)}" if created else "")
+              + (f" — actualizados: {', '.join(updated)}" if updated else ""))
     finally:
         db.close()
 
