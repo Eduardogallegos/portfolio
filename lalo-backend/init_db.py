@@ -12,6 +12,8 @@ MIGRATIONS = [
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS fecha_fin TIMESTAMP",
     # La duración del plan ahora es opcional
     "ALTER TABLE planes ALTER COLUMN duracion_minutos DROP NOT NULL",
+    # Planes ocultos (ya agendados / fuera de las opciones)
+    "ALTER TABLE planes ADD COLUMN IF NOT EXISTS oculto BOOLEAN NOT NULL DEFAULT FALSE",
 ]
 
 

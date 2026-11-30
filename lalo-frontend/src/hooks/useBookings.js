@@ -23,11 +23,11 @@ export const useBookings = () => {
     fetchBookings()
   }, [])
 
-  const createBooking = async (plan_id, fecha, hora_inicio, fecha_fin = null) => {
+  const createBooking = async (plan_id, fecha, hora_inicio, fecha_fin = null, ocultar_plan = false) => {
     setLoading(true)
     setError(null)
     try {
-      const response = await bookingsAPI.create(plan_id, fecha, hora_inicio, fecha_fin)
+      const response = await bookingsAPI.create(plan_id, fecha, hora_inicio, fecha_fin, ocultar_plan)
       setBookings(prev => [...prev, response.data])
       return response.data
     } catch (err) {

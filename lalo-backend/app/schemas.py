@@ -35,6 +35,7 @@ class PlanBase(BaseModel):
     descripcion: str
     duracion_minutos: Optional[int] = None
     link: Optional[str] = None
+    oculto: bool = False
 
 class PlanCreate(PlanBase):
     pass
@@ -44,6 +45,7 @@ class PlanUpdate(BaseModel):
     descripcion: Optional[str] = None
     duracion_minutos: Optional[int] = None
     link: Optional[str] = None
+    oculto: Optional[bool] = None
 
 class PlanResponse(PlanBase):
     id: int
@@ -62,7 +64,7 @@ class BookingBase(BaseModel):
     hora_inicio: str
 
 class BookingCreate(BookingBase):
-    pass
+    ocultar_plan: bool = False  # quitar el plan de las opciones al agendarlo
 
 class BookingResponse(BookingBase):
     id: int

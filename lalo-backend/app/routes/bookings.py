@@ -83,7 +83,10 @@ async def create_booking(
         hora_inicio=booking_data.hora_inicio,
         creado_por=current_user.id
     )
-    
+
+    if booking_data.ocultar_plan:
+        plan.oculto = True
+
     db.add(new_booking)
     db.commit()
     db.refresh(new_booking)

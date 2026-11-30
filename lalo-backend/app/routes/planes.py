@@ -65,6 +65,8 @@ async def update_plan(
         plan.duracion_minutos = plan_data.duracion_minutos
     if plan_data.link is not None:
         plan.link = plan_data.link
+    if plan_data.oculto is not None:
+        plan.oculto = plan_data.oculto
     
     db.commit()
     db.refresh(plan)

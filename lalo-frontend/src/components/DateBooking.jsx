@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePlans } from "../hooks/usePlans";
 import { bookingsAPI } from "../utils/api";
 import { useBookings } from "../hooks/useBookings";
@@ -25,7 +26,10 @@ export const DateBooking = () => {
     error: planError,
     createPlan,
     deletePlan,
+    setPlanHidden,
+    fetchPlanes,
   } = usePlans();
+  const [showHidden, setShowHidden] = useState(false);
   const [showPlanForm, setShowPlanForm] = useState(false);
   const [newPlan, setNewPlan] = useState(EMPTY_PLAN);
   const [savingPlan, setSavingPlan] = useState(false);
@@ -43,9 +47,40 @@ export const DateBooking = () => {
   const [multiDay, setMultiDay] = useState(false);
   const [endDate, setEndDate] = useState(null);
   const [success, setSuccess] = useState(false);
+  // Al agendar, quitar el plan de las opciones (para planes de una sola vez)
+  const [hideAfterBooking, setHideAfterBooking] = useState(true);
+
+  const visiblePlanes = planes.filter((p) => !p.oculto);
+  const hiddenPlanes = planes.filter((p) => p.oculto);
 
   // Todos los días ocupados (incluye cada día de los eventos de varios días)
   const bookedDays = bookings.flatMap(bookingDays);
+
+  const openBooking = (plan) => {
+    setSelectedPlan(plan);
+    setSelectedDate(null);
+    setEndDate(null);
+    setMultiDay(false);
+    setSelectedTime("19:00");
+    setHideAfterBooking(true);
+  };
+
+  const closeBooking = () => setSelectedPlan(null);
+
+  // Modal: Esc cierra y la página de atrás no hace scroll
+  useEffect(() => {
+    if (!selectedPlan) return;
+    const onKey = (e) => e.key === "Escape" && closeBooking();
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [selectedPlan]);
+
+  const canBook = selectedPlan && selectedDate && (!multiDay || endDate);
 
   const handleStartDate = (date) => {
     setSelectedDate(date);
@@ -80,13 +115,16 @@ export const DateBooking = () => {
         dateTime.toISOString(),
         selectedTime,
         endDateTime ? endDateTime.toISOString() : null,
+        hideAfterBooking,
       );
+      if (hideAfterBooking) await fetchPlanes();
       setSuccess(true);
       setSelectedPlan(null);
       setSelectedDate(null);
       setSelectedTime("19:00");
       setMultiDay(false);
       setEndDate(null);
+      setHideAfterBooking(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
       // Error manejado por el hook
@@ -97,7 +135,7 @@ export const DateBooking = () => {
     e.preventDefault();
     setSavingPlan(true);
     try {
-      const plan = await createPlan(
+      await createPlan(
         newPlan.nombre.trim(),
         newPlan.descripcion.trim(),
         newPlan.link.trim(),
@@ -107,7 +145,6 @@ export const DateBooking = () => {
       );
       setNewPlan(EMPTY_PLAN);
       setShowPlanForm(false);
-      setSelectedPlan(plan);
     } catch (err) {
       // Error manejado por el hook
     } finally {
@@ -202,7 +239,7 @@ export const DateBooking = () => {
         {/* Seleccionar Plan */}
         <div className="section">
           <div className="section-header">
-            <h2>1. Elige un Plan</h2>
+            <h2>Planes</h2>
             {!showPlanForm && (
               <button
                 className="btn-secondary"
@@ -291,29 +328,41 @@ export const DateBooking = () => {
 
           {planesLoading && planes.length === 0 ? (
             <div className="loading"></div>
-          ) : planes.length === 0 ? (
+          ) : visiblePlanes.length === 0 ? (
             <p className="empty">
-              No hay planes todavía. ¡Crea el primero!
+              {hiddenPlanes.length
+                ? "Todos los planes ya están agendados. ¡Crea uno nuevo!"
+                : "No hay planes todavía. ¡Crea el primero!"}
             </p>
           ) : (
             <div className="plans-grid">
-              {planes.map((plan) => (
+              {visiblePlanes.map((plan) => (
                 <div
                   key={plan.id}
-                  className={`plan-card ${selectedPlan?.id === plan.id ? "selected" : ""}`}
-                  onClick={() => setSelectedPlan(plan)}
+                  className="plan-card"
+                  role="button"
+                  tabIndex={0}
+                  title="Agendar este plan"
+                  onClick={() => openBooking(plan)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openBooking(plan);
+                    }
+                  }}
                 >
                   <button
                     type="button"
-                    className="plan-delete"
+                    className="plan-action plan-action-delete"
                     title="Borrar plan"
                     aria-label={`Borrar plan ${plan.nombre}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleDeletePlan(plan);
                     }}
+                    onKeyDown={(e) => e.stopPropagation()}
                   >
-                    🗑️
+                    ✕
                   </button>
                   <h3>{plan.nombre}</h3>
                   <p>{plan.descripcion}</p>
@@ -321,124 +370,202 @@ export const DateBooking = () => {
                     <p className="duration">⏱️ {formatDuration(plan.duracion_minutos)}</p>
                   )}
                   {plan.link && (
-                    <a href={plan.link} target="_blank" rel="noopener noreferrer" className="plan-link">
+                    <a
+                      href={plan.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="plan-link"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       🎬 Ver referencia
                     </a>
                   )}
+                  <span className="plan-card-cta">📅 Agendar</span>
                 </div>
               ))}
             </div>
           )}
+
+          {/* Planes ocultos (ya agendados) */}
+          {hiddenPlanes.length > 0 && (
+            <div className="hidden-plans">
+              <button
+                type="button"
+                className="hidden-plans-toggle"
+                onClick={() => setShowHidden(!showHidden)}
+              >
+                {showHidden ? "▾" : "▸"} Planes ocultos ({hiddenPlanes.length})
+              </button>
+              {showHidden && (
+                <ul className="hidden-plans-list">
+                  {hiddenPlanes.map((plan) => (
+                    <li key={plan.id}>
+                      <span>{plan.nombre}</span>
+                      <div className="hidden-plans-actions">
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => setPlanHidden(plan.id, false).catch(() => {})}
+                        >
+                          ↩ Mostrar de nuevo
+                        </button>
+                        <button
+                          type="button"
+                          className="plan-delete-inline"
+                          title="Borrar plan"
+                          aria-label={`Borrar plan ${plan.nombre}`}
+                          onClick={() => handleDeletePlan(plan)}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Seleccionar Fecha */}
-        {selectedPlan && (
-          <div className="section">
-            <h2>2. Elige {multiDay ? "las fechas" : "una fecha"}</h2>
-            <label className="multi-day-toggle">
-              <input
-                type="checkbox"
-                checked={multiDay}
-                onChange={(e) => {
-                  setMultiDay(e.target.checked);
-                  if (!e.target.checked) setEndDate(null);
-                }}
-              />
-              Dura varios días (viaje, escapada…)
-            </label>
-
-            <div className={multiDay ? "date-range-pickers" : ""}>
-              <div>
-                {multiDay && <h3 className="date-picker-label">Inicio</h3>}
-                <Calendar
-                  onDateSelect={handleStartDate}
-                  selectedDate={selectedDate}
-                  bookedDates={bookedDays}
-                  rangeStart={selectedDate}
-                  rangeEnd={endDate}
-                />
-              </div>
-              {multiDay && (
+        {/* Modal para agendar */}
+        {/* Portal a <body>: un ancestro con transform rompería position: fixed */}
+        {selectedPlan && createPortal(
+          <div className="booking-modal-overlay" onClick={closeBooking}>
+            <div
+              className="booking-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="booking-modal-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="booking-modal-header">
                 <div>
-                  <h3 className="date-picker-label">Fin</h3>
-                  {selectedDate ? (
+                  <p className="booking-modal-eyebrow">Agendar</p>
+                  <h2 id="booking-modal-title">{selectedPlan.nombre}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="plan-action"
+                  aria-label="Cerrar"
+                  onClick={closeBooking}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="booking-modal-body">
+                {error && <div className="alert alert-error">{error}</div>}
+
+                <label className="multi-day-toggle">
+                  <input
+                    type="checkbox"
+                    checked={multiDay}
+                    onChange={(e) => {
+                      setMultiDay(e.target.checked);
+                      if (!e.target.checked) setEndDate(null);
+                    }}
+                  />
+                  Dura varios días (viaje, escapada…)
+                </label>
+
+                <div className={multiDay ? "date-range-pickers" : ""}>
+                  <div>
+                    <h3 className="date-picker-label">{multiDay ? "Inicio" : "Fecha"}</h3>
                     <Calendar
-                      key={selectedDate.getTime()}
-                      onDateSelect={setEndDate}
-                      selectedDate={endDate}
+                      onDateSelect={handleStartDate}
+                      selectedDate={selectedDate}
                       bookedDates={bookedDays}
                       rangeStart={selectedDate}
                       rangeEnd={endDate}
-                      minDate={selectedDate}
                     />
-                  ) : (
-                    <p className="empty">Primero elige el día de inicio</p>
+                  </div>
+                  {multiDay && (
+                    <div>
+                      <h3 className="date-picker-label">Fin</h3>
+                      {selectedDate ? (
+                        <Calendar
+                          key={selectedDate.getTime()}
+                          onDateSelect={setEndDate}
+                          selectedDate={endDate}
+                          bookedDates={bookedDays}
+                          rangeStart={selectedDate}
+                          rangeEnd={endDate}
+                          minDate={selectedDate}
+                        />
+                      ) : (
+                        <p className="empty">Primero elige el día de inicio</p>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* Seleccionar Hora */}
-        {selectedPlan && selectedDate && (
-          <div className="section">
-            <h2>3. Hora de inicio</h2>
-            <div className="hour-minute-selector">
-              <div className="time-group">
-                <label>Hora</label>
-                <select
-                  value={selectedTime.split(":")[0]}
-                  onChange={(e) => {
-                    const minutes = selectedTime.split(":")[1];
-                    setSelectedTime(`${e.target.value}:${minutes}`);
-                  }}
-                  className="time-select"
-                >
-                  {Array.from({ length: 24 }, (_, i) => i).map((hour) => (
-                    <option key={hour} value={hour.toString().padStart(2, "0")}>
-                      {hour.toString().padStart(2, "0")}:00
-                    </option>
-                  ))}
-                </select>
+                <h3 className="date-picker-label booking-modal-subtitle">Hora de inicio</h3>
+                <div className="hour-minute-selector">
+                  <div className="time-group">
+                    <label>Hora</label>
+                    <select
+                      value={selectedTime.split(":")[0]}
+                      onChange={(e) => {
+                        const minutes = selectedTime.split(":")[1];
+                        setSelectedTime(`${e.target.value}:${minutes}`);
+                      }}
+                      className="time-select"
+                    >
+                      {Array.from({ length: 24 }, (_, i) => i).map((hour) => (
+                        <option key={hour} value={hour.toString().padStart(2, "0")}>
+                          {hour.toString().padStart(2, "0")}:00
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <span className="separator">:</span>
+
+                  <div className="time-group">
+                    <label>Minutos</label>
+                    <select
+                      value={selectedTime.split(":")[1]}
+                      onChange={(e) => {
+                        const hours = selectedTime.split(":")[0];
+                        setSelectedTime(`${hours}:${e.target.value}`);
+                      }}
+                      className="time-select"
+                    >
+                      <option value="00">00</option>
+                      <option value="15">15</option>
+                      <option value="30">30</option>
+                      <option value="45">45</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label className="multi-day-toggle hide-plan-toggle">
+                  <input
+                    type="checkbox"
+                    checked={hideAfterBooking}
+                    onChange={(e) => setHideAfterBooking(e.target.checked)}
+                  />
+                  Ocultar “{selectedPlan.nombre}” de los planes después de agendarlo
+                </label>
               </div>
 
-              <span className="separator">:</span>
-
-              <div className="time-group">
-                <label>Minutos</label>
-                <select
-                  value={selectedTime.split(":")[1]}
-                  onChange={(e) => {
-                    const hours = selectedTime.split(":")[0];
-                    setSelectedTime(`${hours}:${e.target.value}`);
-                  }}
-                  className="time-select"
+              <div className="booking-modal-footer">
+                <button type="button" className="btn-secondary" onClick={closeBooking}>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={handleBooking}
+                  disabled={!canBook || bookingLoading}
+                  title={canBook ? "" : multiDay ? "Elige inicio y fin" : "Elige una fecha"}
                 >
-                  <option value="00">00</option>
-                  <option value="15">15</option>
-                  <option value="30">30</option>
-                  <option value="45">45</option>
-                </select>
+                  {bookingLoading ? "Agendando..." : "📅 Agendar"}
+                </button>
               </div>
             </div>
           </div>
-        )}
-
-        {/* Botón de Agendar */}
-        {selectedPlan && selectedDate && (!multiDay || endDate) && (
-          <button
-            className="btn-primary btn-large"
-            onClick={handleBooking}
-            disabled={bookingLoading}
-          >
-            {bookingLoading ? (
-              <span className="loading"></span>
-            ) : (
-              "📅 Agendar"
-            )}
-          </button>
-        )}
+        , document.body)}
 
         {/* Lista de Bookings */}
         {bookings.length > 0 && (

@@ -25,6 +25,7 @@ class Plan(Base):
     descripcion = Column(String, nullable=False)
     duracion_minutos = Column(Integer, nullable=True)  # opcional: estimado del plan
     link = Column(String, nullable=True)  # URL de referencia (TikTok, IG Reels, etc.)
+    oculto = Column(Boolean, nullable=False, default=False, server_default="false")  # ya agendado / fuera de opciones
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     

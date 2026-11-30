@@ -54,13 +54,14 @@ export const planesAPI = {
   update: (id, nombre, descripcion, duracion_minutos, link) =>
     api.put(`/planes/${id}`, { nombre, descripcion, duracion_minutos, link }),
   delete: (id) => api.delete(`/planes/${id}`),
+  setHidden: (id, oculto) => api.put(`/planes/${id}`, { oculto }),
 }
 
 // Bookings API
 export const bookingsAPI = {
   getAll: () => api.get('/bookings'),
-  create: (plan_id, fecha, hora_inicio, fecha_fin = null) =>
-    api.post('/bookings', { plan_id, fecha, hora_inicio, fecha_fin }),
+  create: (plan_id, fecha, hora_inicio, fecha_fin = null, ocultar_plan = false) =>
+    api.post('/bookings', { plan_id, fecha, hora_inicio, fecha_fin, ocultar_plan }),
   getById: (id) => api.get(`/bookings/${id}`),
   delete: (id) => api.delete(`/bookings/${id}`),
   exportIcal: () => api.get('/bookings/export/ical', { responseType: 'blob' }),
