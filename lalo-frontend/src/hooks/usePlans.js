@@ -67,6 +67,19 @@ export const usePlans = () => {
     }
   }
 
+  // Ocultar (o volver a mostrar) un plan en las opciones para agendar
+  const setPlanHidden = async (id, oculto) => {
+    setError(null)
+    try {
+      const response = await planesAPI.setHidden(id, oculto)
+      setPlanes(prev => prev.map(p => p.id === id ? response.data : p))
+      return response.data
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Error updating plan')
+      throw err
+    }
+  }
+
   return {
     planes,
     loading,
@@ -75,5 +88,6 @@ export const usePlans = () => {
     createPlan,
     updatePlan,
     deletePlan,
+    setPlanHidden,
   }
 }
