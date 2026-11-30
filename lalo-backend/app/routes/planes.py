@@ -23,14 +23,7 @@ async def create_plan(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Crear nuevo plan (solo Lalo puede)"""
-    
-    # Validar que sea Lalo
-    if current_user.role != "lalo":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo Lalo puede crear planes"
-        )
+    """Crear nuevo plan (ambos pueden)"""
     
     # Crear plan
     new_plan = Plan(
@@ -53,14 +46,7 @@ async def update_plan(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Actualizar un plan (solo Lalo puede)"""
-    
-    # Validar que sea Lalo
-    if current_user.role != "lalo":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo Lalo puede editar planes"
-        )
+    """Actualizar un plan (ambos pueden)"""
     
     # Buscar plan
     plan = db.query(Plan).filter(Plan.id == plan_id).first()
@@ -91,14 +77,7 @@ async def delete_plan(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Eliminar un plan (solo Lalo puede)"""
-    
-    # Validar que sea Lalo
-    if current_user.role != "lalo":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo Lalo puede eliminar planes"
-        )
+    """Eliminar un plan (ambos pueden)"""
     
     # Buscar plan
     plan = db.query(Plan).filter(Plan.id == plan_id).first()

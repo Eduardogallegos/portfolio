@@ -12,6 +12,17 @@ from typing import List
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
+DEFAULT_DURATION = timedelta(minutes=60)
+
+
+def _booking_end(booking: Booking) -> datetime:
+    """Fin del evento: fecha_fin si dura varios días; si no, inicio + duración del plan."""
+    if booking.fecha_fin is not None:
+        return booking.fecha_fin
+    if booking.plan.duracion_minutos:
+        return booking.fecha + timedelta(minutes=booking.plan.duracion_minutos)
+    return booking.fecha + DEFAULT_DURATION
+
 @router.get("", response_model=List[BookingResponse])
 async def list_bookings(
     db: Session = Depends(get_db),
@@ -27,13 +38,7 @@ async def create_booking(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Agendar un date (solo mariana puede)"""
-    
-    if current_user.role != "mariana":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo mariana puede agendar dates"
-        )
+    """Agendar en el calendario (ambos pueden). fecha_fin opcional para varios días"""
     
     plan = db.query(Plan).filter(Plan.id == booking_data.plan_id).first()
     if not plan:
@@ -52,6 +57,15 @@ async def create_booking(
             detail="La fecha debe ser en el futuro"
         )
     
+    fecha_fin = booking_data.fecha_fin
+    if fecha_fin is not None:
+        fin_aware = fecha_fin if fecha_fin.tzinfo else fecha_fin.replace(tzinfo=timezone.utc)
+        if fin_aware < fecha_aware:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="La fecha de fin no puede ser antes de la de inicio"
+            )
+
     try:
         datetime.strptime(booking_data.hora_inicio, "%H:%M")
     except ValueError:
@@ -63,6 +77,7 @@ async def create_booking(
     new_booking = Booking(
         plan_id=booking_data.plan_id,
         fecha=booking_data.fecha,
+        fecha_fin=fecha_fin,
         hora_inicio=booking_data.hora_inicio,
         creado_por=current_user.id
     )
@@ -114,7 +129,7 @@ async def export_ical(
         event.add('summary', f"💕 {booking.plan.nombre}")
         event.add('description', booking.plan.descripcion)
         event.add('dtstart', booking.fecha)
-        event.add('duration', timedelta(minutes=booking.plan.duracion_minutos))
+        event.add('dtend', _booking_end(booking))
         event.add('location', 'Our Special Date')
         event.add('uid', f"{booking.id}@datebooking.local")
         event.add('dtstamp', datetime.utcnow())
@@ -142,7 +157,7 @@ async def google_calendar_link(
     events = []
     for booking in bookings:
         start_time = booking.fecha.isoformat()
-        end_time = (booking.fecha + timedelta(minutes=booking.plan.duracion_minutos)).isoformat()
+        end_time = _booking_end(booking).isoformat()
         
         google_url = (
             f"https://calendar.google.com/calendar/render?"
@@ -170,13 +185,7 @@ async def delete_booking(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Cancelar un date (solo mariana puede)"""
-    
-    if current_user.role != "mariana":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo mariana puede cancelar dates"
-        )
+    """Cancelar un date (ambos pueden)"""
     
     booking = db.query(Booking).filter(Booking.id == booking_id).first()
     if not booking:

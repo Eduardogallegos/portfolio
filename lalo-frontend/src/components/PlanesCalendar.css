@@ -143,3 +143,8 @@
     display: none;
   }
 }
+
+/* Eventos de varios días (viajes): otro color para distinguirlos */
+.planes-cal-event.multi-day {
+  background: #e91e8c;
+}

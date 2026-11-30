@@ -3,7 +3,23 @@
 
 from app.models import User, Plan, Booking, Message, AlbumEntry
 from app.database import Base, engine
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
+
+# create_all no altera tablas existentes: los cambios de columnas van aquí.
+# Cada sentencia debe poder correrse varias veces sin romper nada.
+MIGRATIONS = [
+    # Eventos de varios días (viajes, etc.)
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS fecha_fin TIMESTAMP",
+    # La duración del plan ahora es opcional
+    "ALTER TABLE planes ALTER COLUMN duracion_minutos DROP NOT NULL",
+]
+
+
+def migrate():
+    with engine.begin() as conn:
+        for sql in MIGRATIONS:
+            conn.execute(text(sql))
+    print(f"✓ Migraciones aplicadas ({len(MIGRATIONS)})")
 
 def init_db():
     print("Creando tablas en la base de datos...")
@@ -14,6 +30,7 @@ def init_db():
 
     try:
         Base.metadata.create_all(bind=engine)
+        migrate()
 
         inspector = inspect(engine)
         created_tables = inspector.get_table_names()

@@ -33,7 +33,7 @@ class UserLogin(BaseModel):
 class PlanBase(BaseModel):
     nombre: str
     descripcion: str
-    duracion_minutos: int
+    duracion_minutos: Optional[int] = None
     link: Optional[str] = None
 
 class PlanCreate(PlanBase):
@@ -58,6 +58,7 @@ class PlanResponse(PlanBase):
 class BookingBase(BaseModel):
     plan_id: int
     fecha: datetime
+    fecha_fin: Optional[datetime] = None  # solo si dura varios días
     hora_inicio: str
 
 class BookingCreate(BookingBase):

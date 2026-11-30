@@ -23,7 +23,7 @@ class Plan(Base):
     id = Column(Integer, primary_key=True, index=True)
     nombre = Column(String, nullable=False)
     descripcion = Column(String, nullable=False)
-    duracion_minutos = Column(Integer, nullable=False)
+    duracion_minutos = Column(Integer, nullable=True)  # opcional: estimado del plan
     link = Column(String, nullable=True)  # URL de referencia (TikTok, IG Reels, etc.)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -38,6 +38,7 @@ class Booking(Base):
     id = Column(Integer, primary_key=True, index=True)
     plan_id = Column(Integer, ForeignKey("planes.id"), nullable=False)
     fecha = Column(DateTime, nullable=False)
+    fecha_fin = Column(DateTime, nullable=True)  # último día si dura varios días (misma hora que fecha)
     hora_inicio = Column(String, nullable=False)  # Formato "HH:MM"
     creado_por = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
