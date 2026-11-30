@@ -4,6 +4,7 @@ import { bookingsAPI } from "../utils/api";
 import { useBookings } from "../hooks/useBookings";
 import { useAuth } from "../hooks/useAuth";
 import { Calendar } from "./Calendar";
+import { PlanesCalendar } from "./PlanesCalendar";
 import "./DateBooking.css";
 
 export const DateBooking = () => {
@@ -90,6 +91,8 @@ export const DateBooking = () => {
 
   return (
     <div className="date-booking-container">
+      <PlanesCalendar bookings={bookings} />
+
       <div className="date-booking-card">
         <h1>💕 Agendar un Date</h1>
 

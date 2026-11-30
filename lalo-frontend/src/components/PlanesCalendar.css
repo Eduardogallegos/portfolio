@@ -1,0 +1,145 @@
+.planes-cal {
+  max-width: 800px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px;
+  color: #fff;
+  box-sizing: border-box;
+}
+
+.planes-cal-cell {
+  min-height: 96px;
+}
+
+.planes-cal-daynum {
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+}
+
+.planes-cal-event {
+  font-size: 12px;
+  padding: 3px 6px;
+}
+
+.planes-cal-header h3 {
+  font-size: 22px;
+}
+
+.planes-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.planes-cal-header h3 {
+  margin: 0;
+  text-transform: capitalize;
+  font-weight: 600;
+}
+
+.planes-cal-nav {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.planes-cal-nav:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.planes-cal-weekdays,
+.planes-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.planes-cal-weekday {
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  padding-bottom: 4px;
+}
+
+.planes-cal-cell {
+  min-height: 64px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding: 4px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.planes-cal-cell.empty {
+  background: transparent;
+}
+
+.planes-cal-cell.today .planes-cal-daynum {
+  background: #667eea;
+  color: #fff;
+  border-radius: 50%;
+}
+
+.planes-cal-cell.has-dates {
+  background: rgba(102, 126, 234, 0.15);
+}
+
+.planes-cal-daynum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.planes-cal-event {
+  display: flex;
+  flex-direction: column;
+  background: #667eea;
+  color: #fff;
+  border-radius: 4px;
+  padding: 2px 4px;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+.planes-cal-event-time {
+  font-weight: 600;
+}
+
+.planes-cal-event-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.planes-cal-empty {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 14px;
+  margin-top: 12px;
+}
+
+@media (max-width: 480px) {
+  .planes-cal {
+    padding: 12px 8px;
+  }
+  .planes-cal-cell {
+    min-height: 48px;
+  }
+  .planes-cal-event-name {
+    display: none;
+  }
+}

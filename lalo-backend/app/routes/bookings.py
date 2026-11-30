@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import io
 from icalendar import Calendar, Event
 from app.database import get_db
@@ -42,7 +42,11 @@ async def create_booking(
             detail="Plan no encontrado"
         )
     
-    if booking_data.fecha <= datetime.utcnow():
+    # El frontend manda ISO con zona (UTC); comparamos siempre con datetimes aware
+    fecha_aware = booking_data.fecha
+    if fecha_aware.tzinfo is None:
+        fecha_aware = fecha_aware.replace(tzinfo=timezone.utc)
+    if fecha_aware <= datetime.now(timezone.utc):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La fecha debe ser en el futuro"
