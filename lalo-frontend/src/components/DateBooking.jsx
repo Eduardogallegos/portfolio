@@ -24,6 +24,7 @@ export const DateBooking = () => {
     loading: planesLoading,
     error: planError,
     createPlan,
+    deletePlan,
   } = usePlans();
   const [showPlanForm, setShowPlanForm] = useState(false);
   const [newPlan, setNewPlan] = useState(EMPTY_PLAN);
@@ -32,6 +33,7 @@ export const DateBooking = () => {
     bookings,
     createBooking,
     deleteBooking,
+    fetchBookings,
     loading: bookingLoading,
     error,
   } = useBookings();
@@ -110,6 +112,26 @@ export const DateBooking = () => {
       // Error manejado por el hook
     } finally {
       setSavingPlan(false);
+    }
+  };
+
+  const handleDeletePlan = async (plan) => {
+    // Borrar el plan también borra lo que esté agendado con él
+    const agendados = bookings.filter((b) => b.plan_id === plan.id).length;
+    const aviso = agendados
+      ? `\n\nTambién se borrará${agendados > 1 ? `n los ${agendados} eventos agendados` : " el evento agendado"} con este plan.`
+      : "";
+    if (!window.confirm(`¿Borrar el plan "${plan.nombre}"?${aviso}`)) return;
+    try {
+      await deletePlan(plan.id);
+      if (selectedPlan?.id === plan.id) {
+        setSelectedPlan(null);
+        setSelectedDate(null);
+        setEndDate(null);
+      }
+      if (agendados) await fetchBookings();
+    } catch (err) {
+      // Error manejado por el hook
     }
   };
 
@@ -263,6 +285,10 @@ export const DateBooking = () => {
             </form>
           )}
 
+          {planError && !showPlanForm && (
+            <div className="alert alert-error">{planError}</div>
+          )}
+
           {planesLoading && planes.length === 0 ? (
             <div className="loading"></div>
           ) : planes.length === 0 ? (
@@ -277,6 +303,18 @@ export const DateBooking = () => {
                   className={`plan-card ${selectedPlan?.id === plan.id ? "selected" : ""}`}
                   onClick={() => setSelectedPlan(plan)}
                 >
+                  <button
+                    type="button"
+                    className="plan-delete"
+                    title="Borrar plan"
+                    aria-label={`Borrar plan ${plan.nombre}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeletePlan(plan);
+                    }}
+                  >
+                    🗑️
+                  </button>
                   <h3>{plan.nombre}</h3>
                   <p>{plan.descripcion}</p>
                   {plan.duracion_minutos && (
