@@ -7,6 +7,7 @@ import { Login } from './components/Login'
 import { Register } from './components/Register'
 import { ReadWhen } from './pages/ReadWhen'
 import { DateBooking } from './components/DateBooking'
+import { CalendarUnlock } from './components/CalendarUnlock'
 import { Album } from './pages/Album'
 import './App.css'
 
@@ -33,7 +34,9 @@ function ParejaSection() {
         </div>
       </nav>
 
-      <DateBooking />
+      <CalendarUnlock>
+        <DateBooking />
+      </CalendarUnlock>
 
       <div className="pareja-divider"><span>🌙</span></div>
 
