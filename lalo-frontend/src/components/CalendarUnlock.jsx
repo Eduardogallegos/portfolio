@@ -1,5 +1,27 @@
 import { useEffect, useState } from "react";
+import { parseFrontmatter, markdownToHtml } from "../utils/markdown";
+import mensajeRaw from "../content/cuatro-meses.md?raw";
 import "./CalendarUnlock.css";
+
+// Mensaje por los 4 meses: se edita en src/content/cuatro-meses.md
+const mensaje = (() => {
+  const { data, content } = parseFrontmatter(mensajeRaw);
+  return { title: data.title || "4 meses", firma: data.firma || "", html: markdownToHtml(content) };
+})();
+
+const AnniversaryMessage = () => (
+  <div className="unlock-container unlock-message-container">
+    <article className="unlock-card unlock-message">
+      <div className="unlock-lock" aria-hidden="true">💌</div>
+      <h1>{mensaje.title}</h1>
+      <div
+        className="unlock-message-body"
+        dangerouslySetInnerHTML={{ __html: mensaje.html }}
+      />
+      {mensaje.firma && <p className="unlock-message-firma">— {mensaje.firma}</p>}
+    </article>
+  </div>
+);
 
 // 4 meses: 1 de diciembre de 2026, 12:00 a.m. en CDMX (UTC-6) = 06:00 UTC.
 // Para probar en local: VITE_CALENDAR_UNLOCK_AT=2026-11-30T21:00:00Z npm run dev
@@ -30,8 +52,16 @@ export const CalendarUnlock = ({ children }) => {
     return () => clearInterval(id);
   }, [unlocked]);
 
-  // Bloqueado: no se monta el calendario (ni se piden planes al backend)
-  if (unlocked) return children;
+  // Desbloqueado: primero el mensaje de los 4 meses y luego el calendario.
+  // Bloqueado: no se monta el calendario (ni se piden planes al backend).
+  if (unlocked) {
+    return (
+      <>
+        <AnniversaryMessage />
+        {children}
+      </>
+    );
+  }
 
   const { days, hours, minutes, seconds } = timeLeft(remaining);
   const units = [
@@ -60,6 +90,7 @@ export const CalendarUnlock = ({ children }) => {
           ))}
         </div>
 
+        <p className="unlock-teaser">Y hay un mensaje esperándote 💌</p>
         <p className="unlock-date">1 de diciembre · 12:00 a.m.</p>
       </div>
     </div>

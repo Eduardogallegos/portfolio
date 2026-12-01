@@ -113,3 +113,90 @@
     padding: 0 2px;
   }
 }
+
+.unlock-teaser {
+  color: #555;
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+/* Mensaje de los 4 meses (al desbloquear) */
+.unlock-message-container {
+  padding-bottom: 0;
+}
+
+.unlock-message {
+  max-width: 640px;
+  text-align: left;
+  padding: 40px 36px;
+  animation: unlock-reveal 0.6s ease-out;
+}
+
+.unlock-message .unlock-lock,
+.unlock-message h1 {
+  text-align: center;
+}
+
+.unlock-message .unlock-lock {
+  animation: none;
+}
+
+.unlock-message h1 {
+  margin-bottom: 24px;
+}
+
+.unlock-message-body {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  line-height: 1.7;
+  color: #3a3a3a;
+}
+
+.unlock-message-body p {
+  margin: 0 0 16px;
+}
+
+.unlock-message-body blockquote {
+  margin: 0 0 16px;
+  padding: 4px 0 4px 16px;
+  border-left: 3px solid #764ba2;
+  color: #764ba2;
+  font-style: italic;
+}
+
+.unlock-message-body ul,
+.unlock-message-body ol {
+  margin: 0 0 16px;
+  padding-left: 22px;
+}
+
+.unlock-message-firma {
+  margin: 24px 0 0;
+  text-align: right;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-style: italic;
+  color: #764ba2;
+}
+
+@keyframes unlock-reveal {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unlock-message {
+    animation: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .unlock-message {
+    padding: 28px 20px;
+  }
+
+  .unlock-message-body,
+  .unlock-message-firma {
+    font-size: 17px;
+  }
+}
